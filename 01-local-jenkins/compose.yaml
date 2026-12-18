@@ -1,0 +1,13 @@
+# Lab 1: plain Jenkins LTS, set up by hand through the setup wizard.
+name: jenkins-lab
+
+services:
+  jenkins:
+    image: jenkins/jenkins:2.580.3-lts-jdk21   # pinned: the LTS, on Java 21
+    ports:
+      - "127.0.0.1:8085:8080"                  # the UI, on your Mac only
+    volumes:
+      - jenkins-home-01:/var/jenkins_home         # everything Jenkins knows lives here
+
+volumes:
+  jenkins-home-01:                # one per lab: each lab starts from an empty home
