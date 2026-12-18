@@ -1,0 +1,12 @@
+node_modules
+npm-debug.log
+.npm
+.env
+.git
+.gitignore
+.vscode
+README.md
+Jenkinsfile
+test/
+test-results.xml
+*.tgz

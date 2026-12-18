@@ -1,0 +1,6 @@
+# How GitHub counts this repo's languages (the language on the repo card).
+# The quiz is a web page: leave its JavaScript, CSS and HTML out of the count.
+quiz/** linguist-vendored
+
+# The sample app is the subject of the labs, not their language.
+app/** linguist-vendored

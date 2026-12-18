@@ -1,0 +1,22 @@
+# Lab secrets: passwords and the agents' SSH key pair (created by the labs)
+lab-env/secrets/
+
+# The app's working copy: its own Git repository, pushed to Gitea
+items-repo/
+# The deploy repo of Lab 12: its own Git repository, pushed to Gitea
+deploy-repo/
+# The shared library of Lab 9: its own Git repository, pushed to Gitea
+lib-repo/
+
+# Backups made in Lab 11
+backups/
+
+# Node
+node_modules/
+npm-debug.log*
+test-results.xml
+
+# Editors and OS
+.DS_Store
+.vscode/
+.idea/

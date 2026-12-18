@@ -1,0 +1,25 @@
+# The lab's Git server and image registry. Every lab from 3 on includes this
+# file, so they run in the same Compose project as Jenkins (jenkins-lab).
+services:
+  gitea:
+    image: gitea/gitea:1.27.3
+    environment:
+      GITEA__security__INSTALL_LOCK: "true"           # no web installer
+      GITEA__server__ROOT_URL: http://localhost:3301/
+      GITEA__service__DISABLE_REGISTRATION: "true"
+      GITEA__webhook__ALLOWED_HOST_LIST: private       # webhooks may call Jenkins on the lab network
+    ports:
+      - "127.0.0.1:3301:3000"                        # web UI and Git over HTTP, from your Mac
+    volumes:
+      - gitea-data:/data
+
+  registry:
+    image: registry:3.1.4
+    ports:
+      - "127.0.0.1:5002:5000"                        # docker push localhost:5002/...
+    volumes:
+      - registry-data:/var/lib/registry
+
+volumes:
+  gitea-data:
+  registry-data:
