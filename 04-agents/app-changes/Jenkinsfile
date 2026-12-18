@@ -1,0 +1,43 @@
+// The items app's pipeline, now on an agent with Node.js.
+pipeline {
+    agent { label 'node22' }                           // any agent with this label
+
+    options {
+        timestamps()
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
+
+    triggers {
+        pollSCM('* * * * *')
+    }
+
+    stages {
+        stage('Info') {
+            steps {
+                sh 'git log -1 --format="commit %h: %s"'
+                echo "Running on ${env.NODE_NAME}"
+                sh 'node --version && npm --version'
+            }
+        }
+        stage('Install') {
+            steps {
+                sh 'npm ci --no-audit --no-fund'
+            }
+        }
+        stage('Lint') {
+            steps {
+                sh 'npm run lint'
+            }
+        }
+        stage('Test') {
+            steps {
+                sh 'npm test'
+            }
+        }
+    }
+
+    post {
+        failure { echo 'A stage failed: read the log above the first red stage.' }
+        always  { cleanWs() }
+    }
+}
