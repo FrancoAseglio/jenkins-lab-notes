@@ -1,0 +1,94 @@
+// The items app, from commit to production: test, build, scan, push,
+// deploy to dev, and to prod after an approval.
+@Library('lab@v2') _
+
+// Write the image's tag into the deploy repo, for one environment.
+def deployTo(String environment) {
+    withCredentials([gitUsernamePassword(credentialsId: 'gitea')]) {
+        withEnv(["DEPLOY_ENV=${environment}"]) {
+            sh '''
+                rm -rf deploy
+                git clone -q http://gitea:3000/jenkins-lab/deploy.git deploy
+                cd deploy
+                printf '# The items image in %s. Written by Jenkins: %s\nimage: %s\n' \
+                    "$DEPLOY_ENV" "$BUILD_URL" "$IMAGE:$TAG" > "environments/$DEPLOY_ENV/items.yaml"
+                git add -A
+                git -c user.name=jenkins -c user.email=jenkins@jenkins-lab.local \
+                    commit -qm "$DEPLOY_ENV: items $TAG"
+                git push -q origin HEAD:main
+                git log --oneline -1
+            '''
+        }
+    }
+}
+
+pipeline {
+    agent none                                         // each stage says where it runs
+
+    options {
+        timestamps()
+        buildDiscarder(logRotator(numToKeepStr: '20'))
+        disableConcurrentBuilds()
+    }
+
+    environment {
+        IMAGE = 'localhost:5002/items-app'
+        TAG   = "1.0.${env.BUILD_NUMBER}"
+    }
+
+    stages {
+        stage('Build and deliver') {
+            agent { label 'docker' }
+            options { timeout(time: 20, unit: 'MINUTES') }
+            stages {
+                stage('Test') {
+                    steps { nodeTest() }               // the library, Lab 9
+                }
+                stage('Build') {
+                    steps {
+                        sh 'docker build --build-arg APP_VERSION=$TAG -t $IMAGE:$TAG .'
+                    }
+                }
+                stage('Scan') {
+                    steps {                            // before the push: a bad image never leaves
+                        sh '''
+                            docker run --rm \
+                                -v /var/run/docker.sock:/var/run/docker.sock \
+                                -v jenkins-lab-trivy-cache:/root/.cache \
+                                aquasec/trivy:0.77.0 image --quiet \
+                                --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+                                "$IMAGE:$TAG"
+                        '''
+                    }
+                }
+                stage('Push') {
+                    when { branch 'main' }
+                    steps { sh 'docker push $IMAGE:$TAG' }
+                }
+                stage('Deploy to dev') {
+                    when { branch 'main' }
+                    steps { deployTo('dev') }
+                }
+            }
+            post {
+                always { cleanWs() }
+            }
+        }
+        stage('Approve prod') {
+            when { branch 'main' }                     // no agent: waiting holds no executor
+            steps {
+                timeout(time: 30, unit: 'MINUTES') {
+                    input message: "Deploy ${env.TAG} to prod?", ok: 'Deploy', submitter: 'admin'
+                }
+            }
+        }
+        stage('Deploy to prod') {
+            when { branch 'main' }
+            agent { label 'docker' }
+            steps { deployTo('prod') }
+            post {
+                always { cleanWs() }
+            }
+        }
+    }
+}

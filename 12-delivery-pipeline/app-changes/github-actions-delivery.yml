@@ -1,0 +1,83 @@
+# The Jenkinsfile of Lab 12, as a GitHub Actions workflow: for comparison only.
+# It is not run in this lab. In an app's repo on GitHub it would live at
+# .github/workflows/delivery.yml.
+name: delivery
+
+on:
+  push:
+    branches: [main]
+  pull_request:                                  # the multibranch part: every PR is tested
+
+concurrency:                                     # disableConcurrentBuilds()
+  group: delivery-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/items-app
+  TAG: 1.0.${{ github.run_number }}              # BUILD_NUMBER
+
+jobs:
+  build:                                         # stage('Build and deliver')
+    runs-on: ubuntu-latest                       # a fresh VM per run: like Lab 10's pods
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write                            # to push to ghcr.io
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5              # nodeTest(), without a container
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+
+      - name: Build
+        run: docker build --build-arg APP_VERSION="$TAG" -t "$IMAGE:$TAG" .
+
+      - name: Scan                               # the same Trivy, the same rule
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.77.0 image --quiet \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE:$TAG"
+
+      - name: Push
+        if: github.ref == 'refs/heads/main'      # when { branch 'main' }
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:$TAG"
+
+  deploy-dev:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - name: Write the tag into the deploy repo
+        env:
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_REPO_TOKEN }}   # withCredentials(...)
+        run: |
+          git clone -q "https://x-access-token:${DEPLOY_TOKEN}@github.com/${{ github.repository_owner }}/deploy.git" deploy
+          cd deploy
+          printf '# The items image in dev. Written by GitHub Actions.\nimage: %s\n' "$IMAGE:$TAG" > environments/dev/items.yaml
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qam "dev: items $TAG"
+          git push -q origin HEAD:main
+
+  deploy-prod:
+    if: github.ref == 'refs/heads/main'
+    needs: deploy-dev
+    runs-on: ubuntu-latest
+    environment: prod                            # input(...): required reviewers, set on the
+                                                 # environment in the repo's settings
+    steps:
+      - name: Write the tag into the deploy repo
+        env:
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_REPO_TOKEN }}
+        run: |
+          git clone -q "https://x-access-token:${DEPLOY_TOKEN}@github.com/${{ github.repository_owner }}/deploy.git" deploy
+          cd deploy
+          printf '# The items image in prod. Written by GitHub Actions.\nimage: %s\n' "$IMAGE:$TAG" > environments/prod/items.yaml
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qam "prod: items $TAG"
+          git push -q origin HEAD:main
