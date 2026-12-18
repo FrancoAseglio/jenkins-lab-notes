@@ -1,0 +1,38 @@
+# One multibranch job: Jenkins scans the Gitea repo and makes a job for each
+# branch and pull request that has a Jenkinsfile.
+jobs:
+  - script: |
+      multibranchPipelineJob('items') {
+        description('The items app: one job per branch and pull request')
+        branchSources {
+          branchSource {
+            source {
+              giteaSCMSource {
+                id('items')
+                serverUrl('http://gitea:3000')
+                repoOwner('jenkins-lab')
+                repository('items')
+                credentialsId('gitea')
+                traits {
+                  giteaBranchDiscovery {
+                    strategyId(1)              // branches, except those filed as PRs
+                  }
+                  giteaPullRequestDiscovery {
+                    strategyId(2)              // PRs: their own head, not merged
+                  }
+                }
+              }
+            }
+          }
+        }
+        orphanedItemStrategy {
+          discardOldItems {
+            numToKeep(0)                       // a deleted branch takes its job with it
+          }
+        }
+        triggers {
+          periodicFolderTrigger {
+            interval('1d')                     // a daily scan, in case a webhook was lost
+          }
+        }
+      }
