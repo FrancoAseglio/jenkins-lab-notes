@@ -1,0 +1,42 @@
+# Jenkins Configuration as Code: read at every start. A setting changed in the
+# UI that is also set here is put back at the next start or reload.
+jenkins:
+  systemMessage: "jenkins-lab: configured as code, changes in the UI do not last"
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: "${admin_password}"     # from /run/secrets/admin_password
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+unclassified:
+  location:
+    url: http://localhost:8085/
+
+# Jobs as code, with the Job DSL plugin.
+jobs:
+  - script: |
+      pipelineJob('hello') {
+        description('Lab 2: a job defined in casc/jenkins.yaml')
+        definition {
+          cps {
+            sandbox(true)
+            script('''
+              pipeline {
+                agent any
+                stages {
+                  stage('Hello') {
+                    steps {
+                      sh 'echo "Hello from $(hostname)"'
+                    }
+                  }
+                }
+              }
+            '''.stripIndent())
+          }
+        }
+      }

@@ -1,0 +1,24 @@
+# Lab 2: the same Jenkins, built from files: plugins in the image, settings
+# and jobs in casc/, the admin password in a secret file outside Git.
+name: jenkins-lab
+
+services:
+  jenkins:
+    build: controller
+    image: jenkins-lab/controller:2
+    environment:
+      CASC_JENKINS_CONFIG: /casc                 # read every .yaml in this folder
+    secrets:
+      - admin_password                           # appears as /run/secrets/admin_password
+    ports:
+      - "127.0.0.1:8085:8080"
+    volumes:
+      - jenkins-home-02:/var/jenkins_home
+      - ./casc:/casc:ro
+
+secrets:
+  admin_password:
+    file: ../lab-env/secrets/admin_password
+
+volumes:
+  jenkins-home-02:                # one per lab: each lab starts from an empty home
