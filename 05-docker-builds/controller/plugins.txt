@@ -1,0 +1,12 @@
+# The plugins this Jenkins needs, pinned. Their dependencies are resolved at
+# build time; `jenkins-plugin-cli --list` in the container shows all of them.
+configuration-as-code:2160.v83dd55ee0c65
+job-dsl:3759.v91c1108cc4dd
+workflow-aggregator:608.v67378e9d3db_1
+git:5.11.1
+pipeline-graph-view:1053.v9df19e6ceed2
+timestamper:1042.v7996c05c9c96
+credentials-binding:728.v902a_273b_8947
+ws-cleanup:0.49
+ssh-slaves:3.1097.v868116049892
+docker-workflow:653.v2f2c08eff0ec

@@ -1,0 +1,53 @@
+// The items app's pipeline: test in a Node container, build and push an image.
+pipeline {
+    agent { label 'docker' }                           // an agent with a Docker daemon
+
+    options {
+        timestamps()
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
+
+    triggers {
+        pollSCM('* * * * *')
+    }
+
+    environment {
+        IMAGE = 'localhost:5002/items-app'
+        TAG   = "1.0.${env.BUILD_NUMBER}"               // one version per build, never reused
+    }
+
+    stages {
+        stage('Test') {
+            agent {
+                docker {
+                    image 'node:22-alpine'             // the tools come with the image
+                    reuseNode true                     // same agent, same workspace
+                }
+            }
+            environment {
+                npm_config_cache = "${env.WORKSPACE}/.npm"   // the container's user has no writable home
+            }
+            steps {
+                sh 'node --version'
+                sh 'npm ci --no-audit --no-fund'
+                sh 'npm run lint'
+                sh 'npm test'
+            }
+        }
+        stage('Build image') {
+            steps {
+                sh 'docker build --build-arg APP_VERSION=$TAG -t $IMAGE:$TAG .'
+            }
+        }
+        stage('Push') {
+            steps {
+                sh 'docker push $IMAGE:$TAG'
+                echo "Pushed ${env.IMAGE}:${env.TAG}"
+            }
+        }
+    }
+
+    post {
+        always { cleanWs() }
+    }
+}
