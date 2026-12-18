@@ -1,0 +1,70 @@
+# Lab 10: Jenkins on Kubernetes with the official Helm chart (jenkins/jenkins 5.15.12).
+# Only what differs from the chart's defaults: `helm show values` lists the rest.
+controller:
+  image:
+    tag: 2.580.3-lts-jdk21              # the same Jenkins as Labs 1 to 9
+    pullPolicy: IfNotPresent
+
+  admin:
+    createSecret: false                 # the password is not in this file...
+    existingSecret: jenkins-admin       # ...but in a Secret made from lab-env/secrets
+
+  jenkinsUrl: http://localhost:8086/    # through kubectl port-forward (Step 2)
+
+  # Installed by an init container at every start, pinned.
+  installPlugins:
+    - kubernetes:4568.v451eb_61b_83ea_
+    - workflow-aggregator:608.v67378e9d3db_1
+    - git:5.11.1
+    - configuration-as-code:2160.v83dd55ee0c65
+    - job-dsl:3759.v91c1108cc4dd
+    - pipeline-graph-view:1053.v9df19e6ceed2
+    - timestamper:1042.v7996c05c9c96
+    - junit:1458.1460.vd53b_087eeb_2c
+  installLatestPlugins: false           # dependencies: the versions required, not the newest
+
+  # Secret jenkins-lab-gitea, key password: ${jenkins-lab-gitea-password} in JCasC.
+  additionalExistingSecrets:
+    - name: jenkins-lab-gitea
+      keyName: password
+
+  JCasC:
+    configScripts:                      # merged with the chart's own (the Kubernetes cloud)
+      lab: |
+        jenkins:
+          systemMessage: "jenkins-lab on Kubernetes: configured as code, in values.yaml"
+        credentials:
+          system:
+            domainCredentials:
+              - credentials:
+                  - usernamePassword:
+                      scope: GLOBAL
+                      id: gitea
+                      description: Gitea user jenkins-lab
+                      username: jenkins-lab
+                      password: "${jenkins-lab-gitea-password}"
+        jobs:
+          - script: |
+              pipelineJob('items-k8s') {
+                description('The items app, tested in a pod: Jenkinsfile.k8s')
+                definition {
+                  cpsScm {
+                    scm {
+                      git {
+                        remote {
+                          url('http://host.docker.internal:3301/jenkins-lab/items.git')
+                          credentials('gitea')
+                        }
+                        branch('*/main')
+                      }
+                    }
+                    scriptPath('Jenkinsfile.k8s')
+                    lightweight(true)
+                  }
+                }
+              }
+
+# JENKINS_HOME on an emptyDir: it lives as long as the pod. Fine here, because
+# everything that matters is in this file and in Git (see Step 6).
+persistence:
+  enabled: false

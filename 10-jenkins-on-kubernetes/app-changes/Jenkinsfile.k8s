@@ -1,0 +1,52 @@
+// The items app, tested in a pod made for this build and deleted after it.
+pipeline {
+    agent {
+        kubernetes {
+            defaultContainer 'node'                    // steps run here, unless container() says otherwise
+            yaml '''
+apiVersion: v1
+kind: Pod
+spec:
+  securityContext:
+    runAsUser: 1000                    # not root, in every container
+  containers:
+    - name: node
+      image: node:22-alpine
+      command: ["sleep"]
+      args: ["infinity"]               # kept alive; Jenkins runs the steps in it
+      resources:
+        requests: { cpu: 250m, memory: 256Mi }
+        limits: { memory: 512Mi }
+'''
+        }
+    }
+
+    options {
+        timestamps()
+        timeout(time: 15, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
+
+    stages {
+        stage('Info') {
+            steps {
+                echo "Pod ${env.NODE_NAME}"
+                sh 'node --version && id'
+                container('jnlp') {                    // the agent itself, added by Jenkins
+                    sh 'java -version 2>&1 | head -1'
+                }
+            }
+        }
+        stage('Test') {
+            environment { npm_config_cache = "${env.WORKSPACE}/.npm" }
+            steps {
+                sh 'npm ci --no-audit --no-fund'
+                sh 'npm run lint'
+                sh 'npm test'
+            }
+            post {
+                always { junit 'test-results.xml' }
+            }
+        }
+    }
+}
