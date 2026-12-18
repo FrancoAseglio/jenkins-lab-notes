@@ -1,0 +1,42 @@
+# Lab 6: Lab 5's platform; the pipeline publishes tests and keeps artifacts.
+name: jenkins-lab
+
+include:
+  - ../lab-env/compose.yaml
+
+services:
+  jenkins:
+    build: controller
+    image: jenkins-lab/controller:6
+    environment:
+      CASC_JENKINS_CONFIG: /casc
+    secrets:
+      - admin_password
+      - gitea_password
+      - agent_key                      # the private key: only the controller has it
+    ports:
+      - "127.0.0.1:8085:8080"
+    volumes:
+      - jenkins-home-06:/var/jenkins_home
+      - ./casc:/casc:ro
+
+  agent:
+    build: agent
+    image: jenkins-lab/agent:6
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock   # root on the host: see the README
+    secrets:
+      - agent_key_pub                  # the public key: lets the controller in over SSH
+
+secrets:
+  admin_password:
+    file: ../lab-env/secrets/admin_password
+  gitea_password:
+    file: ../lab-env/secrets/gitea_password
+  agent_key:
+    file: ../lab-env/secrets/agent_key
+  agent_key_pub:
+    file: ../lab-env/secrets/agent_key.pub
+
+volumes:
+  jenkins-home-06:                # one per lab: each lab starts from an empty home

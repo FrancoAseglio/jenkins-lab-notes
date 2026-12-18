@@ -1,0 +1,22 @@
+# The jobs, as code. The pipeline itself lives in the app's repo (Jenkinsfile);
+# this only says where to find it.
+jobs:
+  - script: |
+      pipelineJob('items') {
+        description('The items app: Jenkinsfile from Gitea')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote {
+                  url('http://gitea:3000/jenkins-lab/items.git')
+                  credentials('gitea')
+                }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
+      }

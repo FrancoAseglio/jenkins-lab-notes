@@ -1,0 +1,83 @@
+// The items app's pipeline: checks in parallel, test report, a versioned
+// package kept as an artifact, then the image.
+pipeline {
+    agent { label 'docker' }
+
+    options {
+        timestamps()
+        timeout(time: 15, unit: 'MINUTES')             // a stuck build stops by itself
+        buildDiscarder(logRotator(numToKeepStr: '10', artifactNumToKeepStr: '3'))
+    }
+
+    triggers {
+        pollSCM('* * * * *')
+    }
+
+    environment {
+        IMAGE = 'localhost:5002/items-app'
+        TAG   = "1.0.${env.BUILD_NUMBER}"
+    }
+
+    stages {
+        stage('Install') {
+            agent { docker { image 'node:22-alpine'; reuseNode true } }
+            environment { npm_config_cache = "${env.WORKSPACE}/.npm" }
+            steps {
+                sh 'npm ci --no-audit --no-fund'
+            }
+        }
+        stage('Checks') {
+            parallel {                                 // independent: run them side by side
+                stage('Lint') {
+                    agent { docker { image 'node:22-alpine'; reuseNode true } }
+                    steps { sh 'npm run lint' }
+                }
+                stage('Test') {
+                    agent { docker { image 'node:22-alpine'; reuseNode true } }
+                    steps { sh 'npm test' }
+                    post {
+                        always { junit 'test-results.xml' }   // even, and above all, when red
+                    }
+                }
+            }
+        }
+        stage('Package') {
+            agent { docker { image 'node:22-alpine'; reuseNode true } }
+            environment { npm_config_cache = "${env.WORKSPACE}/.npm" }
+            steps {
+                sh 'npm version $TAG --no-git-tag-version'
+                sh 'npm pack'
+                archiveArtifacts artifacts: 'jenkins-lab-app-*.tgz', fingerprint: true
+                stash name: 'package', includes: 'jenkins-lab-app-*.tgz'
+            }
+        }
+        stage('Verify package') {
+            agent { docker { image 'node:22-alpine' } }  // no reuseNode: another workspace
+            options { skipDefaultCheckout() }          // and no checkout in it
+            steps {
+                sh 'ls -A'                             // empty
+                unstash 'package'
+                sh 'tar tzf jenkins-lab-app-*.tgz | sort | head -5'
+            }
+            post {
+                always { cleanWs() }
+            }
+        }
+        stage('Build image') {
+            steps {
+                retry(2) {                             // the daemon may hiccup; a test may not
+                    sh 'docker build --build-arg APP_VERSION=$TAG -t $IMAGE:$TAG .'
+                }
+            }
+        }
+        stage('Push') {
+            steps {
+                sh 'docker push $IMAGE:$TAG'
+            }
+        }
+    }
+
+    post {
+        always { cleanWs() }
+    }
+}
