@@ -1,0 +1,86 @@
+// The items app's pipeline, for every branch and pull request: all of them
+// are tested; only main makes an image and can be released.
+pipeline {
+    agent { label 'docker' }
+
+    parameters {
+        booleanParam(name: 'RELEASE', defaultValue: false,
+                     description: 'Tag this build in Gitea, after approval (main only)')
+        string(name: 'NOTES', defaultValue: '',
+               description: 'One line about this release')
+    }
+
+    options {
+        timestamps()
+        timeout(time: 15, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '10', artifactNumToKeepStr: '3'))
+        disableConcurrentBuilds()                      // one build per branch at a time
+    }
+
+    // No triggers: Gitea's webhook tells Jenkins about every push.
+
+    environment {
+        IMAGE = 'localhost:5002/items-app'
+        TAG   = "1.0.${env.BUILD_NUMBER}"              // main's build numbers only: see below
+    }
+
+    stages {
+        stage('Info') {
+            steps {
+                echo "Branch ${env.BRANCH_NAME}, change ${env.CHANGE_ID ?: 'none'}"
+            }
+        }
+        stage('Test') {
+            agent { docker { image 'node:22-alpine'; reuseNode true } }
+            environment { npm_config_cache = "${env.WORKSPACE}/.npm" }
+            steps {
+                sh 'npm ci --no-audit --no-fund'
+                sh 'npm run lint'
+                sh 'npm test'
+            }
+            post {
+                always { junit 'test-results.xml' }
+            }
+        }
+        stage('Build image') {
+            when { branch 'main' }                     // branches and PRs stop after the tests
+            steps {
+                sh 'docker build --build-arg APP_VERSION=$TAG -t $IMAGE:$TAG .'
+            }
+        }
+        stage('Push') {
+            when { branch 'main' }
+            steps {
+                sh 'docker push $IMAGE:$TAG'
+            }
+        }
+        stage('Approve') {
+            when {
+                branch 'main'
+                expression { params.RELEASE }
+            }
+            steps {
+                timeout(time: 10, unit: 'MINUTES') {
+                    input id: 'Release', message: "Tag ${env.TAG} as v${env.TAG}?",
+                          ok: 'Tag it', submitter: 'admin'
+                }
+            }
+        }
+        stage('Release') {
+            when {
+                branch 'main'
+                expression { params.RELEASE }
+            }
+            steps {
+                withCredentials([gitUsernamePassword(credentialsId: 'gitea')]) {
+                    sh 'git tag "v$TAG" && git push origin "v$TAG"'
+                }
+                sh 'echo "Released v$TAG: $NOTES"'
+            }
+        }
+    }
+
+    post {
+        always { cleanWs() }
+    }
+}
