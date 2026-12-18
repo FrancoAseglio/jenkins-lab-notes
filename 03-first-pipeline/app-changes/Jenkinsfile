@@ -1,0 +1,40 @@
+// The items app's pipeline. Jenkins reads this file from the repo at every build.
+pipeline {
+    agent any
+
+    options {
+        timestamps()                                   // time on every log line
+        buildDiscarder(logRotator(numToKeepStr: '10')) // keep the last 10 builds
+    }
+
+    triggers {
+        pollSCM('* * * * *')                           // check Git every minute (Lab 8: a webhook instead)
+    }
+
+    stages {
+        stage('Info') {
+            steps {
+                sh 'git log -1 --format="commit %h by %an: %s"'
+                echo "Build ${env.BUILD_NUMBER} of ${env.JOB_NAME}"
+            }
+        }
+        stage('Check') {
+            steps {
+                sh 'test -f package-lock.json'         // npm ci needs it
+                sh 'grep -q \'"test"\' package.json'   // there is a test script
+            }
+        }
+        stage('Package') {
+            steps {
+                sh 'git archive --format=tar.gz -o items-src.tgz HEAD'   // exactly what is committed
+                sh 'ls -lh items-src.tgz'
+            }
+        }
+    }
+
+    post {
+        success { echo 'All stages passed.' }
+        failure { echo 'A stage failed: read the log above the first red stage.' }
+        always  { cleanWs() }                          // empty the workspace after every build
+    }
+}

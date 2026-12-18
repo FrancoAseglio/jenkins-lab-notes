@@ -1,0 +1,28 @@
+jenkins:
+  systemMessage: "jenkins-lab: configured as code, changes in the UI do not last"
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: "${admin_password}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+unclassified:
+  location:
+    url: http://localhost:8085/
+
+# Jenkins' login to Gitea, from /run/secrets/gitea_password.
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - usernamePassword:
+              scope: GLOBAL
+              id: gitea
+              description: Gitea user jenkins-lab
+              username: jenkins-lab
+              password: "${gitea_password}"

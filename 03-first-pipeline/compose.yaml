@@ -1,0 +1,29 @@
+# Lab 3: Jenkins builds the app from its Git repository in Gitea.
+name: jenkins-lab
+
+include:
+  - ../lab-env/compose.yaml          # gitea (3301) and registry (5002)
+
+services:
+  jenkins:
+    build: controller
+    image: jenkins-lab/controller:3
+    environment:
+      CASC_JENKINS_CONFIG: /casc
+    secrets:
+      - admin_password
+      - gitea_password
+    ports:
+      - "127.0.0.1:8085:8080"
+    volumes:
+      - jenkins-home-03:/var/jenkins_home
+      - ./casc:/casc:ro
+
+secrets:
+  admin_password:
+    file: ../lab-env/secrets/admin_password
+  gitea_password:
+    file: ../lab-env/secrets/gitea_password
+
+volumes:
+  jenkins-home-03:                # one per lab: each lab starts from an empty home
