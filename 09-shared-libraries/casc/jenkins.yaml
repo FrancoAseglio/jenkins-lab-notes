@@ -1,0 +1,66 @@
+jenkins:
+  systemMessage: "jenkins-lab: configured as code, changes in the UI do not last"
+  numExecutors: 0                      # the controller runs no builds
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: "${admin_password}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+  nodes:
+    - permanent:
+        name: agent-1
+        labelString: "linux node22 docker"   # docker: this agent can build images
+        remoteFS: /home/jenkins/agent
+        numExecutors: 2
+        retentionStrategy: always
+        launcher:
+          ssh:
+            host: agent                # the Compose service name
+            port: 22
+            credentialsId: agent-key
+            sshHostKeyVerificationStrategy: nonVerifyingKeyVerificationStrategy   # lab only: see the README
+
+unclassified:
+  location:
+    url: http://localhost:8085/
+  giteaServers:
+    servers:
+      - displayName: Gitea
+        serverUrl: http://gitea:3000         # how Jenkins reaches Gitea
+        aliasUrl: http://localhost:3301      # how Gitea names itself in webhooks (its ROOT_URL)
+        manageHooks: false                   # the webhook is made by hand: see the README
+  globalLibraries:
+    libraries:
+      - name: lab                          # @Library('lab')
+        defaultVersion: v1                 # a tag: what @Library('lab') gets
+        allowVersionOverride: true         # @Library('lab@main') is allowed
+        implicit: false                    # only where a Jenkinsfile asks for it
+        retriever:
+          modernSCM:
+            scm:
+              git:
+                remote: http://gitea:3000/jenkins-lab/pipeline-lib.git
+                credentialsId: gitea
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - usernamePassword:
+              scope: GLOBAL
+              id: gitea
+              description: Gitea user jenkins-lab
+              username: jenkins-lab
+              password: "${gitea_password}"
+          - basicSSHUserPrivateKey:
+              scope: SYSTEM            # for Jenkins itself, not usable in pipelines
+              id: agent-key
+              description: SSH key for the build agents
+              username: jenkins
+              privateKeySource:
+                directEntry:
+                  privateKey: "${agent_key}"

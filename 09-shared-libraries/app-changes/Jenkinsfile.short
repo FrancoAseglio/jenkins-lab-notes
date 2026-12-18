@@ -1,0 +1,4 @@
+// The whole pipeline comes from the library: this repo only says what is special about it.
+@Library('lab@v2') _
+
+nodeAppPipeline(image: 'localhost:5002/items-app')

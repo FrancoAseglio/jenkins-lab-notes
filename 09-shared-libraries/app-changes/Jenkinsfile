@@ -1,0 +1,36 @@
+// The items app's pipeline, with its steps from the shared library "lab".
+@Library('lab') _                                      // the default version: v1 (casc)
+
+pipeline {
+    agent { label 'docker' }
+
+    options {
+        timestamps()
+        timeout(time: 15, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+        disableConcurrentBuilds()
+    }
+
+    environment {
+        IMAGE = 'localhost:5002/items-app'
+        TAG   = "1.0.${env.BUILD_NUMBER}"
+    }
+
+    stages {
+        stage('Test') {
+            steps {
+                nodeTest()                             // vars/nodeTest.groovy
+            }
+        }
+        stage('Image') {
+            when { branch 'main' }
+            steps {
+                buildImage(image: env.IMAGE, tag: env.TAG)
+            }
+        }
+    }
+
+    post {
+        always { cleanWs() }
+    }
+}
