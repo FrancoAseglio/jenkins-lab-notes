@@ -5,7 +5,7 @@ and full artifact authoring (Dockerfiles, JCasC, Jenkinsfile stages, library ste
 
 ## Run it
 
-Open [`index.html`](index.html) directly in a browser. The quiz and its question data use
+Run `make quiz` from the root of the repository, or open [`index.html`](index.html) directly in a browser. The quiz and its question data use
 classic JavaScript files, so no Python server, build step, or npm install is needed. It also
 works unchanged on **GitHub Pages** (Settings → Pages → `main` branch, `/` root →
 `https://<user>.github.io/jenkins-lab-notes/quiz/`).

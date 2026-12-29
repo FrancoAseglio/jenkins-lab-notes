@@ -56,10 +56,10 @@ Passwords or the agent key missing from `../lab-env/secrets/`:
 Gitea not running, or not set up yet:
 
     docker compose -p jenkins-lab -f ../lab-env/compose.yaml up -d
-    ../lab-env/gitea-init.sh
+    make -C .. gitea
 
-`gitea-init.sh` fails, or a `git push` below says `Authentication failed`: Gitea's data is from an earlier run, with another password.  
-Run `../lab-env/cleanup.sh`, then this Bootstrap from the top.
+`make -C .. gitea` fails, or a `git push` below says `Authentication failed`: Gitea's data is from an earlier run, with another password.  
+Run `make -C .. cleanup`, then this Bootstrap from the top.
 
 Gitea's `items` repo is empty (a fresh Gitea), so no `../items-repo` yet:
 
@@ -267,7 +267,7 @@ The Compose platform stays for Lab 11.
 
 **Stopping here for good?** From this folder:
 
-    ../lab-env/cleanup.sh
+    make -C .. cleanup
 
 It removes everything the labs created so far: containers, volumes, Lab 10's Kubernetes release, every image the labs built or pulled, the build cache, `../items-repo` and the other working copies, and `../lab-env/secrets/`.  
 It ends with a check that should print nothing.  

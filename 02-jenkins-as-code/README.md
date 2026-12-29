@@ -42,7 +42,7 @@ All match: go straight to Step 1.
 
 Containers or volumes left from an earlier run:
 
-    ../lab-env/cleanup.sh
+    make -C .. cleanup
 
 ---
 
@@ -197,7 +197,7 @@ Leave it running, or `docker compose down`: Lab 3 replaces it anyway.
 
 **Stopping here for good?** From this folder:
 
-    ../lab-env/cleanup.sh
+    make -C .. cleanup
 
 It removes everything the labs created so far: containers, volumes, Lab 10's Kubernetes release, every image the labs built or pulled, the build cache, `../items-repo` and the other working copies, and `../lab-env/secrets/`.  
 It ends with a check that should print nothing.  

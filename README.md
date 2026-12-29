@@ -35,7 +35,7 @@ the app's repo in Gitea (from Lab 3) and the platform stay, and each lab
 starts its own Jenkins. Each README lists its **starting state**, and a
 **Bootstrap** section that rebuilds it if you start there.
 
-Test yourself afterwards with the [interactive quiz](quiz/): open
+Test yourself afterwards with the [interactive quiz](quiz/): run `make quiz`, or open
 `quiz/index.html` in a browser.
 
 ## The lab platform
@@ -105,6 +105,18 @@ All three are their own Git repositories, gitignored here.
 The ports avoid the usual 8080, 3000 and 5000, so the labs can run next to
 a Jenkins you already have, or my other lab repos.
 
+## Shortcuts
+
+The [`Makefile`](Makefile) runs the scripts for you. From the root of the repository:
+
+| Command | What it does |
+|---|---|
+| `make gitea` | Create the Gitea user and the repo items (Gitea must be running) |
+| `make cleanup` | Remove everything the labs created, and Docker's build cache |
+| `make quiz` | Open the interactive quiz in your browser |
+
+`make` alone lists them. Inside a lab folder, add `-C ..`: `make -C .. gitea`.
+
 ## Prerequisites
 
 - [Docker Desktop](https://docs.docker.com/desktop/) (or Docker Engine
@@ -112,7 +124,7 @@ a Jenkins you already have, or my other lab repos.
   an agent and Gitea use about 1.2 GB, plus the builds
 - Lab 10: Docker Desktop's **Kubernetes** turned on, `kubectl`, and
   [Helm](https://helm.sh/docs/intro/install/) 3.17 or 4
-- `git`, `curl`, [`jq`](https://jqlang.org/), `openssl`, `ssh-keygen`
+- `git`, `curl`, [`jq`](https://jqlang.org/), `openssl`, `ssh-keygen`, `make` (on a Mac: `xcode-select --install`)
 
 On a Mac:
 
@@ -165,6 +177,7 @@ Gitea 1.27.3, registry 3.1.4, Trivy 0.77.0, Node 22), so the labs show real outp
 ├── app/                        # the Node.js + MongoDB app, with /version and tests
 ├── lab-env/                    # compose.yaml (Gitea, registry), gitea-init.sh, cleanup.sh, secrets/
 ├── quiz/                       # interactive quiz on all twelve labs
+├── Makefile                    # shortcuts: `make` lists them
 ├── LICENSE
 └── README.md
 ```
@@ -179,7 +192,7 @@ Each lab's **Cleanup** keeps what the next lab needs.
 When you stop, after any lab, one script removes everything the labs created and checks that nothing is left:
 
 ```bash
-lab-env/cleanup.sh
+make cleanup
 ```
 
 It removes, in order, whatever of this exists:

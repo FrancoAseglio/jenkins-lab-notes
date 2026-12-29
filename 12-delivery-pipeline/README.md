@@ -62,10 +62,10 @@ Passwords or the agent key missing from `../lab-env/secrets/`:
 Gitea not running, or not set up yet:
 
     docker compose -p jenkins-lab -f ../lab-env/compose.yaml up -d
-    ../lab-env/gitea-init.sh
+    make -C .. gitea
 
-`gitea-init.sh` fails, or a `git push` below says `Authentication failed`: Gitea's data is from an earlier run, with another password.  
-Run `../lab-env/cleanup.sh`, then this Bootstrap from the top.
+`make -C .. gitea` fails, or a `git push` below says `Authentication failed`: Gitea's data is from an earlier run, with another password.  
+Run `make -C .. cleanup`, then this Bootstrap from the top.
 
 No library in Gitea yet (`pipeline-lib`, tagged `v1` and `v2` in Lab 9):
 
@@ -311,7 +311,7 @@ The skills of this series are the same in each: pipelines as code, agents that a
 This is the last lab.  
 From this folder:
 
-    ../lab-env/cleanup.sh
+    make -C .. cleanup
 
 It removes everything the series created and ends with a check that should print nothing: see **Remove everything** in the main README.
 

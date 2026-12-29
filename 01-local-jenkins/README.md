@@ -41,7 +41,7 @@ All match: go straight to Step 1.
 
 Containers or volumes left from an earlier run:
 
-    ../lab-env/cleanup.sh
+    make -C .. cleanup
 
 Port 8085 taken by something else: stop it, or change `8085` in `compose.yaml` (and use your port wherever this lab says 8085).
 
@@ -215,7 +215,7 @@ Lab 2 turns all of it into files you can commit.
 
 **Stopping here for good?** From this folder:
 
-    ../lab-env/cleanup.sh
+    make -C .. cleanup
 
 It removes everything the labs created so far: containers, volumes, Lab 10's Kubernetes release, every image the labs built or pulled, the build cache, `../items-repo` and the other working copies, and `../lab-env/secrets/`.  
 It ends with a check that should print nothing.  

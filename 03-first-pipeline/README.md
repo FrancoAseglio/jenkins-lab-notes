@@ -64,7 +64,7 @@ Steps 1 and 2 start Gitea and make `../items-repo`.
 
     openssl rand -hex 12 > ../lab-env/secrets/gitea_password
     docker compose up -d --build --remove-orphans
-    ../lab-env/gitea-init.sh
+    make -C .. gitea
 
 Open <http://localhost:3301> (user `jenkins-lab`, password `cat ../lab-env/secrets/gitea_password`) and <http://localhost:8085>.
 
@@ -232,7 +232,7 @@ Keep everything for Lab 4.
 
 **Stopping here for good?** From this folder:
 
-    ../lab-env/cleanup.sh
+    make -C .. cleanup
 
 It removes everything the labs created so far: containers, volumes, Lab 10's Kubernetes release, every image the labs built or pulled, the build cache, `../items-repo` and the other working copies, and `../lab-env/secrets/`.  
 It ends with a check that should print nothing.  
